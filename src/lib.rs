@@ -1,6 +1,6 @@
 //! SigmaOS-apt-transport-tor — Tor/onion acquisition method for APT.
 //!
-//! Inspired by Debian's `apt-transport-tor`: lets apt fetch packages over
+//! SigmaOS-native component's `apt-transport-tor`: lets apt fetch packages over
 //! Tor via `.onion` mirrors or a Tor socks proxy. This crate models the
 //! transport — recognising `tor://`/`.onion` sources, validating v3 onion
 //! addresses (56-char base32 `.onion`), and reporting the method descriptor
