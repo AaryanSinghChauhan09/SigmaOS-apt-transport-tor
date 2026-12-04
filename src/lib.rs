@@ -58,8 +58,7 @@ impl TorMethod {
     /// Validate a v3 onion address body (the part before `.onion`).
     /// v3 onions are 56 chars of base32 (a-z2-7).
     pub fn valid_v3_onion(body: &str) -> bool {
-        body.len() == Self::V3_LEN
-            && body.chars().all(|c| matches!(c, 'a'..='z' | '2'..='7'))
+        body.len() == Self::V3_LEN && body.chars().all(|c| matches!(c, 'a'..='z' | '2'..='7'))
     }
 
     /// Parse a `tor://onion.address[:port]/path` or `http(s)://*.onion/...` URI.
@@ -84,9 +83,10 @@ impl TorMethod {
             None => (authority, None),
         };
         let (host, port) = match hostport.rsplit_once(':') {
-            Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => {
-                (h.to_string(), p.parse().unwrap_or(if tls { 443 } else { 80 }))
-            }
+            Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => (
+                h.to_string(),
+                p.parse().unwrap_or(if tls { 443 } else { 80 }),
+            ),
             _ => (hostport.to_string(), if tls { 443 } else { 80 }),
         };
         let host = host.to_ascii_lowercase();
@@ -95,7 +95,13 @@ impl TorMethod {
         }
         let body = host.trim_end_matches(".onion");
         let is_v3 = Self::valid_v3_onion(body);
-        Ok(TorSource { onion: host, is_v3, port, path: path.to_string(), tls })
+        Ok(TorSource {
+            onion: host,
+            is_v3,
+            port,
+            path: path.to_string(),
+            tls,
+        })
     }
 }
 
@@ -114,7 +120,7 @@ mod tests {
 
     #[test]
     fn v3_validation() {
-        assert!(TorMethod::valid_v3_onion(&V3.trim_end_matches(".onion")));
+        assert!(TorMethod::valid_v3_onion(V3.trim_end_matches(".onion")));
         assert!(!TorMethod::valid_v3_onion("short"));
         assert!(!TorMethod::valid_v3_onion(&"a".repeat(55)));
         assert!(!TorMethod::valid_v3_onion(&format!("{}0", "a".repeat(55)))); // 0 not in base32
@@ -139,7 +145,13 @@ mod tests {
 
     #[test]
     fn rejects_non_onion() {
-        assert!(matches!(TorMethod::parse("https://example.com/x"), Err(ComponentError::InvalidOnion(_))));
-        assert!(matches!(TorMethod::parse("ftp://x.onion/"), Err(ComponentError::NotTor(_))));
+        assert!(matches!(
+            TorMethod::parse("https://example.com/x"),
+            Err(ComponentError::InvalidOnion(_))
+        ));
+        assert!(matches!(
+            TorMethod::parse("ftp://x.onion/"),
+            Err(ComponentError::NotTor(_))
+        ));
     }
 }
