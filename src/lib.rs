@@ -43,12 +43,17 @@ pub struct TorSource {
 pub struct TorMethod;
 
 impl TorMethod {
-    /// Schemes this method handles.
-    pub const SCHEMES: &'static [&'static str] = &["tor", "onion"];
+    /// Acquisition-method schemes this transport registers with apt.
+    /// Real apt-transport-tor provides `tor+http`, `tor+https`, `tor+socks5h`
+    /// (and deprecated `tor+ftp`); `tor://` is the shorthand handled by `parse`.
+    pub const SCHEMES: &'static [&'static str] =
+        &["tor+http", "tor+https", "tor+socks5h", "tor+ftp", "tor"];
     /// Whether a Tor proxy is required (always).
     pub const REQUIRES_PROXY: bool = true;
     /// v3 onion address length (base32, no dot).
     pub const V3_LEN: usize = 56;
+    /// Default Tor SOCKS port when nothing is configured.
+    pub const DEFAULT_SOCKS_PORT: u16 = 9050;
 
     /// Whether `host` looks like an onion address (`.onion` suffix).
     pub fn is_onion_host(host: &str) -> bool {
@@ -103,6 +108,163 @@ impl TorMethod {
             tls,
         })
     }
+
+    /// Parse a `tor+<scheme>://` acquisition-method URI, e.g.
+    /// `tor+https://duck…onion/debian`. The inner scheme selects TLS.
+    /// Returns `None` if `uri` is not a `tor+*` method URI.
+    pub fn parse_method(uri: &str) -> ComponentResult<Option<TorSource>> {
+        let Some(rest) = uri
+            .strip_prefix("tor+")
+            .or_else(|| uri.strip_prefix("tor:"))
+        else {
+            return Ok(None);
+        };
+        let rest = rest.strip_prefix("//").unwrap_or(rest);
+        let (scheme, inner) = match rest.split_once("://") {
+            Some((s, i)) => (s, i),
+            // `tor+socks5h:host` style without //
+            None => {
+                if let Some((s, i)) = rest.split_once(':') {
+                    (s, i)
+                } else {
+                    return Err(ComponentError::NotTor(uri.to_string()));
+                }
+            }
+        };
+        let tls = scheme == "https";
+        let fake = format!("{}://{}", if tls { "https" } else { "http" }, inner);
+        Ok(Some(Self::parse(&fake)?))
+    }
+
+    /// SOCKS proxy URL apt-transport-tor connects to, from config.
+    pub fn proxy_url(cfg: &TorConfig) -> String {
+        format!("socks5h://{}:{}", cfg.socks_host, cfg.socks_port)
+    }
+
+    /// Stream-isolation key for a fetch: real apt-transport-tor isolates
+    /// Tor circuits per (method, host) so different origins don't share
+    /// circuits. Returns a stable non-secret tag.
+    pub fn stream_tag(source: &TorSource) -> String {
+        format!(
+            "{}|{}",
+            if source.tls { "https" } else { "http" },
+            source.onion
+        )
+    }
+}
+
+/// Tor transport configuration.
+///
+/// Real apt-transport-tor reads `Acquire::tor::proxy` from apt config and the
+/// SOCKS port from the Tor daemon's torrc (`SocksPort`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TorConfig {
+    /// SOCKS5 host the Tor daemon listens on.
+    pub socks_host: String,
+    /// SOCKS5 port (default 9050; often 9150 for Tor Browser's tor).
+    pub socks_port: u16,
+    /// Whether remote DNS resolution is used (`socks5h` vs `socks5`).
+    /// Real apt-transport-tor always uses `socks5h` so .onion names resolve
+    /// inside Tor.
+    pub remote_dns: bool,
+}
+
+impl Default for TorConfig {
+    fn default() -> Self {
+        Self {
+            socks_host: "127.0.0.1".to_string(),
+            socks_port: TorMethod::DEFAULT_SOCKS_PORT,
+            remote_dns: true,
+        }
+    }
+}
+
+impl TorConfig {
+    /// Extract `Acquire::tor::proxy` (and friends) from apt config text.
+    /// Recognises `Acquire::tor::proxy "..."` and `Acquire::tor::socks-port`.
+    pub fn from_apt_config(text: &str) -> Self {
+        let mut cfg = Self::default();
+        for line in text.lines() {
+            let line = line.trim();
+            if let Some(v) = line
+                .strip_prefix("Acquire::tor::proxy")
+                .map(|r| r.trim().trim_end_matches(';').trim().trim_matches('"'))
+                .filter(|v| !v.is_empty())
+            {
+                // Accept socks5h://host:port, host:port, or bare host.
+                let v = v
+                    .strip_prefix("socks5h://")
+                    .or_else(|| v.strip_prefix("socks5://"))
+                    .or_else(|| v.strip_prefix("socks://"))
+                    .unwrap_or(v);
+                if let Some((h, p)) = v.rsplit_once(':') {
+                    if let Ok(port) = p.parse::<u16>() {
+                        cfg.socks_host = h.to_string();
+                        cfg.socks_port = port;
+                    } else {
+                        cfg.socks_host = v.to_string();
+                    }
+                } else {
+                    cfg.socks_host = v.to_string();
+                }
+            }
+            if let Some(v) = line.strip_prefix("Acquire::tor::socks-port").and_then(|r| {
+                r.trim()
+                    .trim_end_matches(';')
+                    .trim()
+                    .trim_matches('"')
+                    .parse::<u16>()
+                    .ok()
+            }) {
+                cfg.socks_port = v;
+            }
+        }
+        cfg
+    }
+
+    /// Extract `SocksPort` from torrc text. Handles `SocksPort 9050`,
+    /// `SocksPort 127.0.0.1:9050`, and `SocksPort auto`.
+    pub fn from_torrc(text: &str) -> Option<Self> {
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with('#') {
+                continue;
+            }
+            if let Some(rest) = line.strip_prefix("SocksPort") {
+                let rest = rest.trim();
+                if rest == "auto" {
+                    continue;
+                }
+                // forms: PORT | addr:PORT
+                if let Some((addr, port)) = rest.rsplit_once(':') {
+                    if let Ok(p) = port.parse::<u16>() {
+                        return Some(Self {
+                            socks_host: addr.to_string(),
+                            socks_port: p,
+                            remote_dns: true,
+                        });
+                    }
+                } else if let Ok(p) = rest.parse::<u16>() {
+                    return Some(Self {
+                        socks_port: p,
+                        ..Self::default()
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// Merge torrc config over apt config (torrc wins when present, since it
+    /// reflects the actually-running daemon).
+    pub fn resolve(apt_text: &str, torrc_text: Option<&str>) -> Self {
+        let mut cfg = Self::from_apt_config(apt_text);
+        if let Some(t) = torrc_text.and_then(Self::from_torrc) {
+            cfg.socks_host = t.socks_host;
+            cfg.socks_port = t.socks_port;
+        }
+        cfg
+    }
 }
 
 #[cfg(test)]
@@ -153,5 +315,87 @@ mod tests {
             TorMethod::parse("ftp://x.onion/"),
             Err(ComponentError::NotTor(_))
         ));
+    }
+
+    #[test]
+    fn parses_tor_plus_method() {
+        let s = TorMethod::parse_method(&format!("tor+https://{}/pool", V3))
+            .unwrap()
+            .unwrap();
+        assert!(s.tls);
+        assert_eq!(s.onion, V3);
+        assert_eq!(s.path, "/pool");
+
+        let s = TorMethod::parse_method(&format!("tor+http://{}:8080/dists", V3))
+            .unwrap()
+            .unwrap();
+        assert!(!s.tls);
+        assert_eq!(s.port, 8080);
+
+        assert!(TorMethod::parse_method("https://example.com/x")
+            .unwrap()
+            .is_none());
+        assert!(matches!(
+            TorMethod::parse_method("tor+http://example.com/x"),
+            Err(ComponentError::InvalidOnion(_))
+        ));
+    }
+
+    #[test]
+    fn apt_config_proxy_parsing() {
+        let cfg = TorConfig::from_apt_config("Acquire::tor::proxy \"socks5h://127.0.0.1:9150\";\n");
+        assert_eq!(cfg.socks_host, "127.0.0.1");
+        assert_eq!(cfg.socks_port, 9150);
+        assert_eq!(TorMethod::proxy_url(&cfg), "socks5h://127.0.0.1:9150");
+
+        let cfg = TorConfig::from_apt_config("Acquire::tor::proxy \"proxy.internal:1080\";");
+        assert_eq!(cfg.socks_host, "proxy.internal");
+        assert_eq!(cfg.socks_port, 1080);
+
+        // socks-port knob overrides proxy-derived port
+        let cfg = TorConfig::from_apt_config(
+            "Acquire::tor::proxy \"socks5h://h:1\";\nAcquire::tor::socks-port \"9051\";\n",
+        );
+        assert_eq!(cfg.socks_port, 9051);
+    }
+
+    #[test]
+    fn torrc_socks_port_parsing() {
+        let cfg =
+            TorConfig::from_torrc("# comment\nSocksPort 9050\nSocksPort 127.0.0.1:9150\n").unwrap();
+        // first SocksPort wins (real tor uses the first listener)
+        assert_eq!(cfg.socks_port, 9050);
+
+        let cfg =
+            TorConfig::from_torrc("SocksPort 10.0.0.2:1080\nDataDirectory /var/lib/tor\n").unwrap();
+        assert_eq!(cfg.socks_host, "10.0.0.2");
+        assert_eq!(cfg.socks_port, 1080);
+
+        assert!(TorConfig::from_torrc("SocksPort auto\n# SocksPort 1\n").is_none());
+        assert!(TorConfig::from_torrc("DataDirectory /x\n").is_none());
+    }
+
+    #[test]
+    fn resolve_prefers_torrc() {
+        let cfg = TorConfig::resolve(
+            "Acquire::tor::proxy \"socks5h://127.0.0.1:9150\";",
+            Some("SocksPort 9050\n"),
+        );
+        assert_eq!(cfg.socks_port, 9050);
+
+        // no torrc → apt config stands
+        let cfg = TorConfig::resolve("Acquire::tor::proxy \"socks5h://127.0.0.1:9150\";", None);
+        assert_eq!(cfg.socks_port, 9150);
+    }
+
+    #[test]
+    fn stream_tag_isolates_origins() {
+        let a = TorMethod::parse(&format!("tor://{}/a", V3)).unwrap();
+        let b = TorMethod::parse(&format!("https://{}:443/b", V3)).unwrap();
+        assert_ne!(TorMethod::stream_tag(&a), TorMethod::stream_tag(&b));
+        assert_eq!(
+            TorMethod::stream_tag(&a),
+            TorMethod::stream_tag(&TorMethod::parse(&format!("tor://{}/other", V3)).unwrap())
+        );
     }
 }
