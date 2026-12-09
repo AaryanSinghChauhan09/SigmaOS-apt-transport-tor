@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-apt-transport-tor
 - **Description:** Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor.
-- **Implementation:** Rust crate — 2 source file(s), ~195 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~439 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: per-family Debian convention rules in agent status (2026-12-09)
+- **Last commit:** Model real apt-transport-tor methods + torrc/apt proxy config (2026-12-09)
 - **Working tree:** clean
 
 ## Connection status
