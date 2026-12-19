@@ -1,6 +1,6 @@
 ---
 name: sigmaos-apt-transport-tor-maintenance
-description: Maintain SigmaOS-apt-transport-tor (system): Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor.
+description: "Maintain SigmaOS-apt-transport-tor (system): Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor."
 ---
 
 # SigmaOS-apt-transport-tor Maintenance & Parity Skill
