@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![forbid(unsafe_code)]
 //! SigmaOS-apt-transport-tor — parse and validate Tor/onion APT sources.
 //!
 //! `apt-transport-tor <uri>` accepts `tor://`, `http://*.onion`, and
