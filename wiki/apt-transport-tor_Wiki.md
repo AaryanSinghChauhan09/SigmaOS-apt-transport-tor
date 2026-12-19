@@ -1,50 +1,32 @@
-# SigmaOS-SigmaOS-apt-transport-tor Component Wiki
+# SigmaOS-apt-transport-tor Component Wiki
 
-## Overview
-SigmaOS-SigmaOS-apt-transport-tor provides Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor. for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
+Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor
 
-## Principles
-- Single Responsibility
-- SigmaOS-apt-transport-tor Abstraction
-- Fail-Fast on SigmaOS-apt-transport-tor Initialization Errors
-- Deterministic SigmaOS-apt-transport-tor Setup
-- Clear Abstraction Over SigmaOS-apt-transport-tor APIs
-- Composition over Inheritance for SigmaOS-apt-transport-tor extensions
+## Component contract
 
-## Architecture
-SigmaOS-SigmaOS-apt-transport-tor follows a SigmaOS-apt-transport-tor pattern:
-- **SigmaOS-apt-transport-tor Core**: Provides SigmaOS-apt-transport-tor support, SigmaOS-apt-transport-tor management, and SigmaOS-apt-transport-tor tracking
-- **Management**: Supports SigmaOS-apt-transport-tor management, SigmaOS-apt-transport-tor configuration, and SigmaOS-apt-transport-tor lifecycle
-- **Tracking**: Supports SigmaOS-apt-transport-tor status, SigmaOS-apt-transport-tor tracking, and SigmaOS-apt-transport-tor lifecycle
-- **Error Handling**: Fail-fast on invalid SigmaOS-apt-transport-tor configurations or unsupported SigmaOS-apt-transport-tor types
+- **Provides:** component
+- **Maturity:** Implemented
+- **Language:** rust
 
-## API
-The component provides the following public APIs:
--  - Manage a SigmaOS-apt-transport-tor by given configuration
--  - Register a SigmaOS-apt-transport-tor by given name
--  - Get SigmaOS-apt-transport-tor status and SigmaOS-apt-transport-tor availability
--  - Track SigmaOS-apt-transport-tor management and SigmaOS-apt-transport-tor tracking
-- Error types for SigmaOS-apt-transport-tor failure scenarios or unsupported SigmaOS-apt-transport-tor types
+## Engineering principles
 
-## Test Structure (Arrange-Act-ASSERT)
-All tests follow the AAA pattern:
-1. **Arrange**: Set up test environment with specific SigmaOS-apt-transport-tor configuration
-2. **Act**: Execute the code under test (SigmaOS-apt-transport-tor init, SigmaOS-apt-transport-tor management)
-3. **Assert**: Verify the expected SigmaOS-apt-transport-tor results
+SigmaOS components follow fleet-wide rules: single responsibility,
+fail-fast errors, secure defaults, SOLID/GRASP, DRY/KISS/YAGNI,
+AAA + FIRST testing, SigmaOS identity only, GPL-3.0-or-later, and
+`#![forbid(unsafe_code)]` outside kernel/driver modules.
 
-Example:
+## Development & verification
 
+- Run the build/test/lint gates documented in `AGENTS.md` and `README.md`
+  before committing (e.g. `cargo build`, `cargo test`,
+  `cargo clippy -- -D warnings`, `cargo fmt --check` for Rust crates).
+- Agents must read `.agents/skills/sigmaos-apt-transport-tor-maintenance/SKILL.md` before changing code, tests, manifests, or docs.
 
-## Development
-- Follows Rust best practices with 
-- SigmaOS-apt-transport-tor initialization is best-effort; gracefully degrades on unsupported configurations
-- Comprehensive error types for all SigmaOS-apt-transport-tor failure scenarios
-- Unit tests provided for SigmaOS-apt-transport-tor management and configuration
-- Integration tests for full SigmaOS-apt-transport-tor system with actual SigmaOS-apt-transport-tor integration
+## See Also
 
-## TODO
-- Add support for additional SigmaOS-apt-transport-tor types
-- Expand SigmaOS-apt-transport-tor capabilities (SigmaOS-apt-transport-tor features, SigmaOS-apt-transport-tor configurations, SigmaOS-apt-transport-tor tracking)
-- Add lifecycle features (SigmaOS-apt-transport-tor tracking, SigmaOS-apt-transport-tor lifecycle, SigmaOS-apt-transport-tor propagation)
-- Create integration tests with actual SigmaOS-apt-transport-tor systems and SigmaOS-apt-transport-tor integration
-- Implement SigmaOS-apt-transport-tor persistence and SigmaOS-apt-transport-tor state management
+- [Home](Home.md)
+- [SigmaOS connector](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet registry and hub
+
+---
+
+*This page summarizes registry metadata; implementation status is established from the component repository's source, CI, and release evidence.*
