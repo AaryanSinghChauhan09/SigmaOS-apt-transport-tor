@@ -1,6 +1,6 @@
 # SigmaOS-apt-transport-tor
 
-No GitHub description is set; component scope remains unclassified.
+Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+https:// URI parse, proxy-required descriptor.
 
 - **Category:** Package Management
 - **Engine:** package_manager
