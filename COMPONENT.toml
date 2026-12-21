@@ -7,7 +7,7 @@ description = "Tor/onion APT transport: .onion host detection, v3 onion validati
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["apt-transport-tor", "sigmaos-apt-transport-tor"]
 depends_on = []
 
 [maturity]
