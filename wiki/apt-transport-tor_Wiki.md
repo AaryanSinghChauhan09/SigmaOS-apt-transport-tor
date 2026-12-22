@@ -4,7 +4,7 @@ Tor/onion APT transport: .onion host detection, v3 onion validation, tor://+http
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `apt-transport-tor`, `sigmaos-apt-transport-tor`
 - **Maturity:** Implemented
 - **Language:** rust
 
