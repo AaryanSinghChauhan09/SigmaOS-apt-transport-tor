@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-apt-transport-tor` code, tests, manif
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "component" |
+| **Provides** | "apt-transport-tor", "sigmaos-apt-transport-tor" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
